@@ -1,0 +1,14 @@
+{
+  "domain": "carlo_gavazzi_em24",
+  "name": "Carlo Gavazzi EM24-E1",
+  "version": "1.0.0",
+  "config_flow": true,
+  "documentation": "https://github.com/Geert-veugelen/ha-carlo-gavazzi-em24",
+  "codeowners": [
+    "@Geert-veugelen"
+  ],
+  "iot_class": "local_polling",
+  "integration_type": "device",
+  "requirements": [],
+  "issue_tracker": "https://github.com/Geert-veugelen/ha-carlo-gavazzi-em24/issues"
+}

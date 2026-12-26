@@ -1,0 +1,218 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect EM24-E1",
+        "description": "Local read-only connection to a Carlo Gavazzi EM24-E1 Ethernet meter.",
+        "data": {
+          "name": "Meter name",
+          "host": "IP address or hostname",
+          "port": "Modbus TCP port",
+          "unit": "Modbus unit ID",
+          "scan_interval": "Polling interval (seconds)"
+        },
+        "data_description": {
+          "scan_interval": "1–300 s; default 5 s. Extended demand and reactive-energy values are refreshed at most once per minute.",
+          "host": "Use the meter's own IP address, not the Cerbo GX address."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure EM24-E1",
+        "description": "Local read-only connection to a Carlo Gavazzi EM24-E1 Ethernet meter.",
+        "data": {
+          "name": "Meter name",
+          "host": "IP address or hostname",
+          "port": "Modbus TCP port",
+          "unit": "Modbus unit ID",
+          "scan_interval": "Polling interval (seconds)"
+        },
+        "data_description": {
+          "scan_interval": "1–300 s; default 5 s. Extended demand and reactive-energy values are refreshed at most once per minute.",
+          "host": "Use the meter's own IP address, not the Cerbo GX address."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Meter unreachable or returned an unexpected response. Check IP, port, unit ID and network.",
+      "unsupported_meter": "This device does not identify as a supported EM24-E1 Ethernet meter.",
+      "wrong_meter": "This is a different meter (different serial number). Add it separately.",
+      "invalid_host": "Enter a valid IP address or hostname.",
+      "invalid_name": "Enter a name."
+    },
+    "abort": {
+      "already_configured": "This meter is already configured.",
+      "already_in_progress": "This meter is already being configured.",
+      "reconfigure_successful": "Settings updated."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "voltage_l1": {
+        "name": "Voltage L1-N"
+      },
+      "current_l1": {
+        "name": "Current L1"
+      },
+      "power_l1": {
+        "name": "Active power L1"
+      },
+      "apparent_power_l1": {
+        "name": "Apparent power L1"
+      },
+      "reactive_power_l1": {
+        "name": "Reactive power L1"
+      },
+      "power_factor_l1": {
+        "name": "Power factor L1"
+      },
+      "energy_l1": {
+        "name": "Imported energy L1"
+      },
+      "voltage_l2": {
+        "name": "Voltage L2-N"
+      },
+      "current_l2": {
+        "name": "Current L2"
+      },
+      "power_l2": {
+        "name": "Active power L2"
+      },
+      "apparent_power_l2": {
+        "name": "Apparent power L2"
+      },
+      "reactive_power_l2": {
+        "name": "Reactive power L2"
+      },
+      "power_factor_l2": {
+        "name": "Power factor L2"
+      },
+      "energy_l2": {
+        "name": "Imported energy L2"
+      },
+      "voltage_l3": {
+        "name": "Voltage L3-N"
+      },
+      "current_l3": {
+        "name": "Current L3"
+      },
+      "power_l3": {
+        "name": "Active power L3"
+      },
+      "apparent_power_l3": {
+        "name": "Apparent power L3"
+      },
+      "reactive_power_l3": {
+        "name": "Reactive power L3"
+      },
+      "power_factor_l3": {
+        "name": "Power factor L3"
+      },
+      "energy_l3": {
+        "name": "Imported energy L3"
+      },
+      "voltage_l1_l2": {
+        "name": "Voltage L1-L2"
+      },
+      "voltage_l2_l3": {
+        "name": "Voltage L2-L3"
+      },
+      "voltage_l3_l1": {
+        "name": "Voltage L3-L1"
+      },
+      "voltage_ln_avg": {
+        "name": "Average voltage L-N"
+      },
+      "voltage_ll_avg": {
+        "name": "Average voltage L-L"
+      },
+      "power_total": {
+        "name": "Total active power"
+      },
+      "apparent_power_total": {
+        "name": "Total apparent power"
+      },
+      "reactive_power_total": {
+        "name": "Total reactive power"
+      },
+      "power_factor_total": {
+        "name": "Total power factor"
+      },
+      "phase_sequence": {
+        "name": "Phase sequence",
+        "state": {
+          "normal": "L1-L2-L3",
+          "reverse": "L1-L3-L2"
+        }
+      },
+      "frequency": {
+        "name": "Frequency"
+      },
+      "energy_import": {
+        "name": "Imported energy"
+      },
+      "energy_export": {
+        "name": "Exported energy"
+      },
+      "reactive_energy_import": {
+        "name": "Imported reactive energy"
+      },
+      "reactive_energy_export": {
+        "name": "Exported reactive energy"
+      },
+      "power_demand": {
+        "name": "Active power demand"
+      },
+      "power_demand_max": {
+        "name": "Maximum active power demand"
+      },
+      "energy_partial": {
+        "name": "Partial imported energy"
+      },
+      "reactive_energy_partial": {
+        "name": "Partial imported reactive energy"
+      },
+      "operating_hours": {
+        "name": "Operating hours"
+      },
+      "apparent_power_demand": {
+        "name": "Apparent power demand"
+      },
+      "apparent_power_demand_max": {
+        "name": "Maximum apparent power demand"
+      },
+      "current_demand_max": {
+        "name": "Maximum current demand"
+      },
+      "power_import": {
+        "name": "Net imported power"
+      },
+      "power_export": {
+        "name": "Net exported power"
+      },
+      "energy_tariff_1": {
+        "name": "Imported energy tariff 1"
+      },
+      "reactive_energy_tariff_1": {
+        "name": "Imported reactive energy tariff 1"
+      },
+      "energy_tariff_2": {
+        "name": "Imported energy tariff 2"
+      },
+      "reactive_energy_tariff_2": {
+        "name": "Imported reactive energy tariff 2"
+      },
+      "energy_tariff_3": {
+        "name": "Imported energy tariff 3"
+      },
+      "reactive_energy_tariff_3": {
+        "name": "Imported reactive energy tariff 3"
+      },
+      "energy_tariff_4": {
+        "name": "Imported energy tariff 4"
+      },
+      "reactive_energy_tariff_4": {
+        "name": "Imported reactive energy tariff 4"
+      }
+    }
+  }
+}

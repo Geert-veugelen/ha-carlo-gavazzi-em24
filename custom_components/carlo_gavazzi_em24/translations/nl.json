@@ -1,0 +1,218 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "EM24-E1 aansluiten",
+        "description": "Lokale, alleen-lezen verbinding met een Carlo Gavazzi EM24-E1 Ethernet-meter.",
+        "data": {
+          "name": "Naam meter",
+          "host": "IP-adres of hostnaam",
+          "port": "Modbus TCP-poort",
+          "unit": "Modbus-adres (unit ID)",
+          "scan_interval": "Uitleesinterval (seconden)"
+        },
+        "data_description": {
+          "scan_interval": "1–300 s; standaard 5 s. Extra demand- en blindenergiewaarden worden maximaal eenmaal per minuut gelezen.",
+          "host": "Gebruik het IP-adres van de meter zelf, niet dat van de Cerbo GX."
+        }
+      },
+      "reconfigure": {
+        "title": "EM24-E1 wijzigen",
+        "description": "Lokale, alleen-lezen verbinding met een Carlo Gavazzi EM24-E1 Ethernet-meter.",
+        "data": {
+          "name": "Naam meter",
+          "host": "IP-adres of hostnaam",
+          "port": "Modbus TCP-poort",
+          "unit": "Modbus-adres (unit ID)",
+          "scan_interval": "Uitleesinterval (seconden)"
+        },
+        "data_description": {
+          "scan_interval": "1–300 s; standaard 5 s. Extra demand- en blindenergiewaarden worden maximaal eenmaal per minuut gelezen.",
+          "host": "Gebruik het IP-adres van de meter zelf, niet dat van de Cerbo GX."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Meter niet bereikbaar of onverwacht antwoord. Controleer IP, poort, Modbus-adres en netwerk.",
+      "unsupported_meter": "Dit apparaat meldt zich niet als een ondersteunde EM24-E1 Ethernet-meter.",
+      "wrong_meter": "Dit is een andere meter (ander serienummer). Voeg hem apart toe.",
+      "invalid_host": "Vul een geldig IP-adres of hostnaam in.",
+      "invalid_name": "Vul een naam in."
+    },
+    "abort": {
+      "already_configured": "Deze meter is al toegevoegd.",
+      "already_in_progress": "Deze meter wordt al geconfigureerd.",
+      "reconfigure_successful": "Instellingen gewijzigd."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "voltage_l1": {
+        "name": "Spanning L1-N"
+      },
+      "current_l1": {
+        "name": "Stroom L1"
+      },
+      "power_l1": {
+        "name": "Actief vermogen L1"
+      },
+      "apparent_power_l1": {
+        "name": "Schijnbaar vermogen L1"
+      },
+      "reactive_power_l1": {
+        "name": "Blindvermogen L1"
+      },
+      "power_factor_l1": {
+        "name": "Arbeidsfactor L1"
+      },
+      "energy_l1": {
+        "name": "Afgenomen energie L1"
+      },
+      "voltage_l2": {
+        "name": "Spanning L2-N"
+      },
+      "current_l2": {
+        "name": "Stroom L2"
+      },
+      "power_l2": {
+        "name": "Actief vermogen L2"
+      },
+      "apparent_power_l2": {
+        "name": "Schijnbaar vermogen L2"
+      },
+      "reactive_power_l2": {
+        "name": "Blindvermogen L2"
+      },
+      "power_factor_l2": {
+        "name": "Arbeidsfactor L2"
+      },
+      "energy_l2": {
+        "name": "Afgenomen energie L2"
+      },
+      "voltage_l3": {
+        "name": "Spanning L3-N"
+      },
+      "current_l3": {
+        "name": "Stroom L3"
+      },
+      "power_l3": {
+        "name": "Actief vermogen L3"
+      },
+      "apparent_power_l3": {
+        "name": "Schijnbaar vermogen L3"
+      },
+      "reactive_power_l3": {
+        "name": "Blindvermogen L3"
+      },
+      "power_factor_l3": {
+        "name": "Arbeidsfactor L3"
+      },
+      "energy_l3": {
+        "name": "Afgenomen energie L3"
+      },
+      "voltage_l1_l2": {
+        "name": "Spanning L1-L2"
+      },
+      "voltage_l2_l3": {
+        "name": "Spanning L2-L3"
+      },
+      "voltage_l3_l1": {
+        "name": "Spanning L3-L1"
+      },
+      "voltage_ln_avg": {
+        "name": "Gemiddelde spanning L-N"
+      },
+      "voltage_ll_avg": {
+        "name": "Gemiddelde spanning L-L"
+      },
+      "power_total": {
+        "name": "Totaal actief vermogen"
+      },
+      "apparent_power_total": {
+        "name": "Totaal schijnbaar vermogen"
+      },
+      "reactive_power_total": {
+        "name": "Totaal blindvermogen"
+      },
+      "power_factor_total": {
+        "name": "Totale arbeidsfactor"
+      },
+      "phase_sequence": {
+        "name": "Fasevolgorde",
+        "state": {
+          "normal": "L1-L2-L3",
+          "reverse": "L1-L3-L2"
+        }
+      },
+      "frequency": {
+        "name": "Frequentie"
+      },
+      "energy_import": {
+        "name": "Afgenomen energie"
+      },
+      "energy_export": {
+        "name": "Teruggeleverde energie"
+      },
+      "reactive_energy_import": {
+        "name": "Afgenomen blindenergie"
+      },
+      "reactive_energy_export": {
+        "name": "Teruggeleverde blindenergie"
+      },
+      "power_demand": {
+        "name": "Gemiddeld actief vermogen (demand)"
+      },
+      "power_demand_max": {
+        "name": "Maximaal gemiddeld actief vermogen"
+      },
+      "energy_partial": {
+        "name": "Partiële afgenomen energie"
+      },
+      "reactive_energy_partial": {
+        "name": "Partiële afgenomen blindenergie"
+      },
+      "operating_hours": {
+        "name": "Bedrijfsuren"
+      },
+      "apparent_power_demand": {
+        "name": "Gemiddeld schijnbaar vermogen (demand)"
+      },
+      "apparent_power_demand_max": {
+        "name": "Maximaal gemiddeld schijnbaar vermogen"
+      },
+      "current_demand_max": {
+        "name": "Maximale gemiddelde stroom"
+      },
+      "power_import": {
+        "name": "Netto afgenomen vermogen"
+      },
+      "power_export": {
+        "name": "Netto teruggeleverd vermogen"
+      },
+      "energy_tariff_1": {
+        "name": "Afgenomen energie tarief 1"
+      },
+      "reactive_energy_tariff_1": {
+        "name": "Afgenomen blindenergie tarief 1"
+      },
+      "energy_tariff_2": {
+        "name": "Afgenomen energie tarief 2"
+      },
+      "reactive_energy_tariff_2": {
+        "name": "Afgenomen blindenergie tarief 2"
+      },
+      "energy_tariff_3": {
+        "name": "Afgenomen energie tarief 3"
+      },
+      "reactive_energy_tariff_3": {
+        "name": "Afgenomen blindenergie tarief 3"
+      },
+      "energy_tariff_4": {
+        "name": "Afgenomen energie tarief 4"
+      },
+      "reactive_energy_tariff_4": {
+        "name": "Afgenomen blindenergie tarief 4"
+      }
+    }
+  }
+}
