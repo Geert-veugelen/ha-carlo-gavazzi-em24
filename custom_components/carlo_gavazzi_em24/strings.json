@@ -3,32 +3,36 @@
     "step": {
       "user": {
         "title": "Connect EM24-E1",
-        "description": "Local read-only connection to a Carlo Gavazzi EM24-E1 Ethernet meter.",
+        "description": "Local connection to the Ethernet meter. Controls are disabled by default.",
         "data": {
           "name": "Meter name",
           "host": "IP address or hostname",
           "port": "Modbus TCP port",
           "unit": "Modbus unit ID",
-          "scan_interval": "Polling interval (seconds)"
+          "scan_interval": "Polling interval (seconds)",
+          "enable_controls": "Allow tariff selection and partial reset"
         },
         "data_description": {
           "scan_interval": "1–300 s; default 5 s. Extended demand and reactive-energy values are refreshed at most once per minute.",
-          "host": "Use the meter's own IP address, not the Cerbo GX address."
+          "host": "Use the meter's own IP address, not the Cerbo GX address.",
+          "enable_controls": "Warning: changing tariff resets all DMD counters. Partial reset clears partial kWh and kvarh counters. No total reset is sent."
         }
       },
       "reconfigure": {
         "title": "Reconfigure EM24-E1",
-        "description": "Local read-only connection to a Carlo Gavazzi EM24-E1 Ethernet meter.",
+        "description": "Local connection to the Ethernet meter. Controls are disabled by default.",
         "data": {
           "name": "Meter name",
           "host": "IP address or hostname",
           "port": "Modbus TCP port",
           "unit": "Modbus unit ID",
-          "scan_interval": "Polling interval (seconds)"
+          "scan_interval": "Polling interval (seconds)",
+          "enable_controls": "Allow tariff selection and partial reset"
         },
         "data_description": {
           "scan_interval": "1–300 s; default 5 s. Extended demand and reactive-energy values are refreshed at most once per minute.",
-          "host": "Use the meter's own IP address, not the Cerbo GX address."
+          "host": "Use the meter's own IP address, not the Cerbo GX address.",
+          "enable_controls": "Warning: changing tariff resets all DMD counters. Partial reset clears partial kWh and kvarh counters. No total reset is sent."
         }
       }
     },
@@ -212,6 +216,73 @@
       },
       "reactive_energy_tariff_4": {
         "name": "Imported reactive energy tariff 4"
+      },
+      "application_mode": {
+        "name": "Application mode",
+        "state": {
+          "a": "A",
+          "b": "B",
+          "c": "C",
+          "d": "D",
+          "e": "E",
+          "f": "F",
+          "g": "G",
+          "h": "H"
+        }
+      },
+      "measuring_system": {
+        "name": "Measuring system",
+        "state": {
+          "3pn": "3P.n",
+          "3p1": "3P.1",
+          "2p": "2P",
+          "1p": "1P",
+          "3p": "3P"
+        }
+      },
+      "front_selector": {
+        "name": "Front selector",
+        "state": {
+          "kvarh": "kvarh",
+          "position_2": "2",
+          "position_1": "1",
+          "locked": "Locked"
+        }
+      },
+      "active_tariff": {
+        "name": "Active tariff",
+        "state": {
+          "disabled": "Disabled",
+          "tariff_1": "Tariff 1",
+          "tariff_2": "Tariff 2",
+          "tariff_3": "Tariff 3",
+          "tariff_4": "Tariff 4"
+        }
+      },
+      "dmd_interval": {
+        "name": "Demand interval"
+      }
+    },
+    "binary_sensor": {
+      "connectivity": {
+        "name": "Connectivity"
+      }
+    },
+    "select": {
+      "tariff": {
+        "name": "Select tariff (resets DMD)",
+        "state": {
+          "disabled": "Disabled",
+          "tariff_1": "Tariff 1",
+          "tariff_2": "Tariff 2",
+          "tariff_3": "Tariff 3",
+          "tariff_4": "Tariff 4"
+        }
+      }
+    },
+    "button": {
+      "partial_reset": {
+        "name": "Reset partial counters"
       }
     }
   }

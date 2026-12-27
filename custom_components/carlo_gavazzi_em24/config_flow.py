@@ -5,7 +5,7 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT
 
-from .const import DOMAIN, CONF_UNIT, CONF_INTERVAL, DEFAULT_PORT, DEFAULT_UNIT, DEFAULT_INTERVAL
+from .const import DOMAIN, CONF_UNIT, CONF_INTERVAL, CONF_ENABLE_CONTROLS, DEFAULT_PORT, DEFAULT_UNIT, DEFAULT_INTERVAL
 from .protocol import MeterClient, MeterError, UnsupportedMeter
 
 
@@ -19,6 +19,7 @@ def schema(defaults):
             vol.Coerce(int), vol.Range(min=1, max=247)),
         vol.Required(CONF_INTERVAL, default=defaults.get(CONF_INTERVAL, DEFAULT_INTERVAL)): vol.All(
             vol.Coerce(int), vol.Range(min=1, max=300)),
+        vol.Required(CONF_ENABLE_CONTROLS, default=defaults.get(CONF_ENABLE_CONTROLS, False)): bool,
     })
 
 

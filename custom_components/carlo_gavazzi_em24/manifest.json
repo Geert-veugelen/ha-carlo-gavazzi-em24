@@ -1,7 +1,7 @@
 {
   "domain": "carlo_gavazzi_em24",
   "name": "Carlo Gavazzi EM24-E1",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "config_flow": true,
   "documentation": "https://github.com/Geert-veugelen/ha-carlo-gavazzi-em24",
   "codeowners": [

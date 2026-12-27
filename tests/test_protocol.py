@@ -1,15 +1,22 @@
 """Standard-library tests with a simulated Modbus TCP meter."""
 import asyncio
+import importlib.util
 from pathlib import Path
 import struct
 import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] /
-                       "custom_components" / "carlo_gavazzi_em24"))
+# Load only protocol.py without adding the platform directory to sys.path:
+# its select.py must not shadow the Python standard-library select module.
+module_path = Path(__file__).resolve().parents[1] / "custom_components" / "carlo_gavazzi_em24" / "protocol.py"
+module_spec = importlib.util.spec_from_file_location("protocol", module_path)
+module = importlib.util.module_from_spec(module_spec)
+sys.modules["protocol"] = module
+module_spec.loader.exec_module(module)
 from protocol import (
     CORE_BLOCK, EXTRA_BLOCKS, REGISTERS, DERIVED, MeterClient, MeterError,
-    UnsupportedMeter, WrongMeter, decode_value, decode_block, derive_power,
+    UnsupportedMeter, WrongMeter, ControlError, decode_value, decode_block, derive_power,
+    TARIFF_REGISTER, PARTIAL_RESET_REGISTER, APPLICATION_REGISTER, SYSTEM_REGISTER, SELECTOR_REGISTER, DMD_INTERVAL_REGISTER,
 )
 
 SPECS = {s.key:s for s in REGISTERS}
@@ -43,6 +50,19 @@ class Model:
         self.truncate = False
         self.delay = False
         self.unsupported_extra = False
+        self.unsupported_status = False
+        self.application = 7  # H
+        self.system = 0       # 3P.n
+        self.selector = 3     # locked; partial reset still allowed
+        self.tariff = 1
+        self.dmd_interval = 15
+        self.drop_write_reply = False
+        self.bad_write_echo = False
+        self.ignore_tariff = False
+        put32(self.core, 60, 321)
+        put32(self.core, 62, 654)
+        put32(self.core, 56, 1111)
+        put32(self.core, 58, 2222)
 
     async def serve(self, reader, writer):
         self.connections += 1
@@ -54,9 +74,27 @@ class Model:
                 request = await reader.readexactly(length-1)
                 fc, address, count = struct.unpack(">BHH", request)
                 self.requests.append((unit, fc, address, count))
-                assert protocol == 0 and fc == 4  # any write request fails the test
+                assert protocol == 0 and fc in (4, 6)
                 if self.delay:
                     await asyncio.sleep(.2)
+                if fc == 6:
+                    if address == TARIFF_REGISTER and 0x5A00 <= count <= 0x5A04:
+                        new = count & 0xFF
+                        if not self.ignore_tariff and new != self.tariff:
+                            self.tariff = new
+                            put32(self.core, 56, 0)
+                            put32(self.core, 58, 0)
+                    elif address == PARTIAL_RESET_REGISTER and count == 1:
+                        put32(self.core, 60, 0)
+                        put32(self.core, 62, 0)
+                    else:
+                        raise AssertionError(f"Forbidden write {address:04x} {count:04x}")
+                    if self.drop_write_reply:
+                        return
+                    pdu = struct.pack(">BHH", 6, address, count ^ int(self.bad_write_echo))
+                    response = struct.pack(">HHHB", tid, 0, len(pdu)+1, unit) + pdu
+                    writer.write(response); await writer.drain()
+                    continue
                 if (address, count) == (11,1):
                     words = [self.code]
                 elif (address,count) == (0x5000,7):
@@ -71,6 +109,15 @@ class Model:
                     words = [1250,0]
                 elif (address,count) == (110,14) and not self.unsupported_extra:
                     words = self.extra
+                elif (address,count) == (DMD_INTERVAL_REGISTER,2) and not self.unsupported_status:
+                    words = [self.dmd_interval & 0xFFFF, self.dmd_interval >> 16]
+                elif count == 1 and not self.unsupported_status and address in (
+                    APPLICATION_REGISTER, SYSTEM_REGISTER, SELECTOR_REGISTER, DMD_INTERVAL_REGISTER, TARIFF_REGISTER
+                ):
+                    words = [{APPLICATION_REGISTER:self.application,
+                              SYSTEM_REGISTER:self.system,
+                              SELECTOR_REGISTER:self.selector,
+                              TARIFF_REGISTER:self.tariff}[address]]
                 else:
                     words = None
                 if words is None:
@@ -108,6 +155,7 @@ class RegisterTests(unittest.TestCase):
         self.assertIsNone(decode_value(SPECS["energy_import"],(0xFFFF,0xFFFF)))
         self.assertIsNone(decode_value(SPECS["power_factor_l1"],(1234,)))
         self.assertIsNone(decode_value(SPECS["phase_sequence"],(2,)))
+        self.assertIsNone(decode_value(SPECS["frequency"],(0x7FFF,)))
         data={"power_total":None}; derive_power(data)
         self.assertIsNone(data["power_import"])
         self.assertIsNone(data["power_export"])
@@ -143,7 +191,12 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(identity.model,"EM24-E1-AV2 X")
         self.assertEqual(identity.serial,"TEST000000001")
         self.assertEqual(identity.firmware,"1.1.0 (Eth: 1.8.0)")
-        self.assertEqual(len(data),54)
+        self.assertEqual(len(data),59)
+        self.assertEqual(data["dmd_interval"],15)
+        self.assertEqual(data["application_mode"],"h")
+        self.assertEqual(data["measuring_system"],"3pn")
+        self.assertEqual(data["front_selector"],"locked")
+        self.assertEqual(data["active_tariff"],"tariff_1")
         self.assertEqual(data["voltage_l1"],230.1)
         self.assertEqual(data["current_l1"],12.345)
         self.assertEqual(data["power_l1"],-1250)
@@ -156,12 +209,12 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data["operating_hours"],12.5)
         self.assertEqual(data["power_import"],0)
         self.assertEqual(data["power_export"],123456.7)
-        self.assertEqual(len(self.model.requests),7)
+        self.assertEqual(len(self.model.requests),12)
         put32(self.model.core,40,7250)
         _, data = await self.client.poll()
         self.assertEqual(data["power_import"],725)
         self.assertEqual(data["power_export"],0)
-        self.assertEqual(len(self.model.requests),8)
+        self.assertEqual(len(self.model.requests),14)
         self.assertEqual(self.model.connections,1)
         self.assertTrue(all(r[1]==4 for r in self.model.requests))
 
@@ -172,7 +225,7 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("operating_hours",data)
         self.assertNotIn("reactive_energy_tariff_1",data)
         _, data = await self.client.poll()
-        self.assertEqual(len(self.model.requests),8)
+        self.assertEqual(len(self.model.requests),14)
 
     async def test_wrong_device(self):
         self.model.code=999
@@ -212,7 +265,142 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         results=await asyncio.gather(self.client.poll(),self.client.poll())
         self.assertEqual(results[0],results[1])
         self.assertEqual(self.model.connections,1)
-        self.assertEqual(len(self.model.requests),8)
+        self.assertEqual(len(self.model.requests),14)
+
+
+    def writes(self):
+        return [(address, value) for _, fc, address, value in self.model.requests if fc == 6]
+
+    async def test_control_disabled_never_writes(self):
+        await self.client.poll()
+        with self.assertRaises(ControlError):
+            await self.client.set_tariff(2)
+        with self.assertRaises(ControlError):
+            await self.client.reset_partial()
+        self.assertEqual(self.writes(), [])
+
+    async def test_tariff_selection_readback_and_same_value_no_write(self):
+        self.client.allow_controls = True
+        await self.client.set_tariff(1)
+        self.assertEqual(self.writes(), [])
+        await self.client.set_tariff(4)
+        self.assertEqual(self.writes(), [(TARIFF_REGISTER, 0x5A04)])
+        _, data = await self.client.poll()
+        self.assertEqual(data["active_tariff"], "tariff_4")
+        self.assertEqual(data["power_demand"], 0)
+        self.assertEqual(data["energy_import"], 54321)
+        await self.client.set_tariff(0)
+        self.assertEqual(self.writes()[-1], (TARIFF_REGISTER, 0x5A00))
+
+    async def test_partial_reset_does_not_touch_totals_tariffs_or_demand(self):
+        self.client.allow_controls = True
+        _, before = await self.client.poll()
+        self.assertGreater(before["energy_partial"], 0)
+        await self.client.reset_partial()
+        _, after = await self.client.poll()
+        self.assertEqual(self.writes(), [(PARTIAL_RESET_REGISTER, 1)])
+        self.assertEqual(after["energy_partial"], 0)
+        self.assertEqual(after["reactive_energy_partial"], 0)
+        for key in ("energy_import", "energy_export", "energy_tariff_1",
+                    "power_demand", "power_demand_max", "active_tariff"):
+            self.assertEqual(after[key], before[key])
+
+    async def test_invalid_tariff_and_forbidden_writes(self):
+        self.client.allow_controls = True
+        await self.client.poll()
+        for bad in (-1, 5, True, 2.5):
+            with self.assertRaises(ControlError):
+                await self.client.set_tariff(bad)
+        for register,value in [(0x4001,1),(0x4003,1),(0x4002,1),
+                               (0x4005,1),(TARIFF_REGISTER,2),(PARTIAL_RESET_REGISTER,2)]:
+            with self.assertRaises(ControlError):
+                await self.client._write_single(register,value)
+        self.assertEqual(self.writes(), [])
+
+    async def test_dmd_interval_read_only_and_range(self):
+        self.model.dmd_interval = 20
+        _, data = await self.client.poll()
+        self.assertEqual(data["dmd_interval"],20)
+        await self.client.close()
+        self.model.dmd_interval = 65551
+        _, data = await self.client.poll()
+        self.assertIsNone(data["dmd_interval"])
+        self.assertEqual(self.writes(), [])
+
+    async def test_wrong_mode_prevents_controls(self):
+        self.client.allow_controls = True
+        self.model.application = 0
+        with self.assertRaises(ControlError):
+            await self.client.set_tariff(2)
+        with self.assertRaises(ControlError):
+            await self.client.reset_partial()
+        self.assertEqual(self.writes(), [])
+
+    async def test_missing_status_is_optional_but_blocks_writes(self):
+        self.client.allow_controls = True
+        self.model.unsupported_status = True
+        _, data = await self.client.poll()
+        self.assertEqual(data["energy_import"], 54321)
+        self.assertIsNone(data["application_mode"])
+        self.assertIsNone(data["active_tariff"])
+        self.assertIsNone(data["dmd_interval"])
+        with self.assertRaises(ControlError):
+            await self.client.set_tariff(2)
+        with self.assertRaises(ControlError):
+            await self.client.reset_partial()
+        self.assertEqual(self.writes(), [])
+
+    async def test_phase_and_easy_connection_filtering(self):
+        self.model.system = 3
+        self.model.application = 0
+        _, data = await self.client.poll()
+        for key in ("phase_sequence", "power_l2", "voltage_l3",
+                    "voltage_l1_l2","energy_export","power_import",
+                    "energy_partial","reactive_energy_partial"):
+            self.assertIsNone(data[key], key)
+        self.assertEqual(data["voltage_l1"],230.1)
+        self.assertEqual(data["energy_import"],54321)
+
+    async def test_lost_write_reply_is_not_retried(self):
+        self.client.allow_controls = True
+        self.model.drop_write_reply = True
+        with self.assertRaises(ControlError):
+            await self.client.reset_partial()
+        self.assertEqual(self.writes(), [(PARTIAL_RESET_REGISTER,1)])
+        self.model.drop_write_reply = False
+        _, data = await self.client.poll()
+        self.assertEqual(data["energy_partial"],0)
+        self.assertEqual(len(self.writes()),1)
+
+    async def test_wrong_write_echo_is_rejected(self):
+        self.client.allow_controls = True
+        self.model.bad_write_echo = True
+        with self.assertRaises(ControlError):
+            await self.client.set_tariff(2)
+        self.assertEqual(len(self.writes()),1)
+
+    async def test_tariff_readback_mismatch_is_rejected(self):
+        self.client.allow_controls = True
+        self.model.ignore_tariff = True
+        with self.assertRaises(ControlError):
+            await self.client.set_tariff(2)
+        self.assertEqual(len(self.writes()),1)
+
+    async def test_wrong_serial_blocks_writes(self):
+        self.client.allow_controls = True
+        self.model.serial = "TEST000000002"
+        with self.assertRaises(WrongMeter):
+            await self.client.reset_partial()
+        self.assertEqual(self.writes(), [])
+
+    async def test_concurrent_control_and_poll_serialized(self):
+        self.client.allow_controls = True
+        await asyncio.gather(self.client.poll(), self.client.set_tariff(2),
+                             self.client.reset_partial())
+        _, data = await self.client.poll()
+        self.assertEqual(data["active_tariff"],"tariff_2")
+        self.assertEqual(data["energy_partial"],0)
+        self.assertEqual(self.writes(), [(TARIFF_REGISTER,0x5A02),(PARTIAL_RESET_REGISTER,1)])
 
 
 if __name__=="__main__":

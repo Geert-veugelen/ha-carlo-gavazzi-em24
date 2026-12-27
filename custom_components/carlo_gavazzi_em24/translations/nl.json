@@ -3,32 +3,36 @@
     "step": {
       "user": {
         "title": "EM24-E1 aansluiten",
-        "description": "Lokale, alleen-lezen verbinding met een Carlo Gavazzi EM24-E1 Ethernet-meter.",
+        "description": "Lokale verbinding met de EM24-E1 Ethernet-meter. Bediening is standaard uitgeschakeld.",
         "data": {
           "name": "Naam meter",
           "host": "IP-adres of hostnaam",
           "port": "Modbus TCP-poort",
           "unit": "Modbus-adres (unit ID)",
-          "scan_interval": "Uitleesinterval (seconden)"
+          "scan_interval": "Uitleesinterval (seconden)",
+          "enable_controls": "Tariefkeuze en partiële reset toestaan"
         },
         "data_description": {
           "scan_interval": "1–300 s; standaard 5 s. Extra demand- en blindenergiewaarden worden maximaal eenmaal per minuut gelezen.",
-          "host": "Gebruik het IP-adres van de meter zelf, niet dat van de Cerbo GX."
+          "host": "Gebruik het IP-adres van de meter zelf, niet dat van de Cerbo GX.",
+          "enable_controls": "Let op: tarief wijzigen reset alle DMD-tellers. Partiële reset wist de partiële kWh- en kvarh-tellers. Er wordt nooit een totaalreset verstuurd."
         }
       },
       "reconfigure": {
         "title": "EM24-E1 wijzigen",
-        "description": "Lokale, alleen-lezen verbinding met een Carlo Gavazzi EM24-E1 Ethernet-meter.",
+        "description": "Lokale verbinding met de EM24-E1 Ethernet-meter. Bediening is standaard uitgeschakeld.",
         "data": {
           "name": "Naam meter",
           "host": "IP-adres of hostnaam",
           "port": "Modbus TCP-poort",
           "unit": "Modbus-adres (unit ID)",
-          "scan_interval": "Uitleesinterval (seconden)"
+          "scan_interval": "Uitleesinterval (seconden)",
+          "enable_controls": "Tariefkeuze en partiële reset toestaan"
         },
         "data_description": {
           "scan_interval": "1–300 s; standaard 5 s. Extra demand- en blindenergiewaarden worden maximaal eenmaal per minuut gelezen.",
-          "host": "Gebruik het IP-adres van de meter zelf, niet dat van de Cerbo GX."
+          "host": "Gebruik het IP-adres van de meter zelf, niet dat van de Cerbo GX.",
+          "enable_controls": "Let op: tarief wijzigen reset alle DMD-tellers. Partiële reset wist de partiële kWh- en kvarh-tellers. Er wordt nooit een totaalreset verstuurd."
         }
       }
     },
@@ -212,6 +216,73 @@
       },
       "reactive_energy_tariff_4": {
         "name": "Afgenomen blindenergie tarief 4"
+      },
+      "application_mode": {
+        "name": "Applicatiemodus",
+        "state": {
+          "a": "A",
+          "b": "B",
+          "c": "C",
+          "d": "D",
+          "e": "E",
+          "f": "F",
+          "g": "G",
+          "h": "H"
+        }
+      },
+      "measuring_system": {
+        "name": "Meetsysteem",
+        "state": {
+          "3pn": "3P.n",
+          "3p1": "3P.1",
+          "2p": "2P",
+          "1p": "1P",
+          "3p": "3P"
+        }
+      },
+      "front_selector": {
+        "name": "Stand keuzeschakelaar",
+        "state": {
+          "kvarh": "kvarh",
+          "position_2": "2",
+          "position_1": "1",
+          "locked": "Vergrendeld"
+        }
+      },
+      "active_tariff": {
+        "name": "Actief tarief",
+        "state": {
+          "disabled": "Uitgeschakeld",
+          "tariff_1": "Tarief 1",
+          "tariff_2": "Tarief 2",
+          "tariff_3": "Tarief 3",
+          "tariff_4": "Tarief 4"
+        }
+      },
+      "dmd_interval": {
+        "name": "DMD-meetinterval"
+      }
+    },
+    "binary_sensor": {
+      "connectivity": {
+        "name": "Communicatie"
+      }
+    },
+    "select": {
+      "tariff": {
+        "name": "Tarief kiezen (reset DMD)",
+        "state": {
+          "disabled": "Uitgeschakeld",
+          "tariff_1": "Tarief 1",
+          "tariff_2": "Tarief 2",
+          "tariff_3": "Tarief 3",
+          "tariff_4": "Tarief 4"
+        }
+      }
+    },
+    "button": {
+      "partial_reset": {
+        "name": "Partiële tellers resetten"
       }
     }
   }

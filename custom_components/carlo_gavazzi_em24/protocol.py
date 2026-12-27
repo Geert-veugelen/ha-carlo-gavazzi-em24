@@ -1,4 +1,4 @@
-"""Read-only EM24-E1 Modbus TCP protocol, independent of Home Assistant."""
+"""EM24-E1 Modbus TCP protocol with two explicitly gated write commands."""
 from __future__ import annotations
 
 import asyncio
@@ -18,6 +18,25 @@ MODELS: Final = {
 }
 CORE_BLOCK = (0, 82)
 EXTRA_BLOCKS = ((90, 2), (110, 14))
+APPLICATION_REGISTER = 0xA000
+SYSTEM_REGISTER = 0x1002
+DMD_INTERVAL_REGISTER = 0x1010
+SELECTOR_REGISTER = 0xA100
+TARIFF_REGISTER = 0x1201
+PARTIAL_RESET_REGISTER = 0x4004
+APPLICATIONS = tuple("abcdefgh")
+SYSTEMS = ("3pn", "3p1", "2p", "1p", "3p")
+SELECTOR_POSITIONS = ("kvarh", "position_2", "position_1", "locked")
+TARIFFS = ("disabled", "tariff_1", "tariff_2", "tariff_3", "tariff_4")
+TARIFF_APPLICATIONS = frozenset(("c", "f", "g", "h"))
+PARTIAL_APPLICATIONS = frozenset(("f", "g", "h"))
+STATUS_REGISTERS = (
+    ("application_mode", APPLICATION_REGISTER, APPLICATIONS),
+    ("measuring_system", SYSTEM_REGISTER, SYSTEMS),
+    ("front_selector", SELECTOR_REGISTER, SELECTOR_POSITIONS),
+)
+STATUS_OPTIONS = {key: options for key, _, options in STATUS_REGISTERS}
+STATUS_OPTIONS["active_tariff"] = TARIFFS
 Scalar = float | int | str | None
 
 
@@ -31,6 +50,10 @@ class UnsupportedMeter(MeterError):
 
 class WrongMeter(MeterError):
     """Device serial number differs from configured serial."""
+
+
+class ControlError(MeterError):
+    """Control request is not allowed or could not be verified."""
 
 
 class ModbusException(MeterError):
@@ -133,7 +156,7 @@ def decode_value(spec: Register, words: tuple[int, ...]) -> Scalar:
             raw -= 1 << 32
     else:
         raw = words[0]
-        if raw == 0x7FFF and not spec.unsigned:
+        if raw == 0x7FFF:
             return None
         if not spec.unsigned and raw & 0x8000:
             raw -= 1 << 16
@@ -161,20 +184,45 @@ def derive_power(values: dict[str, Scalar]) -> None:
     values["power_export"] = max(-power, 0) if isinstance(power, (int, float)) else None
 
 
+def relevant_measurement(key: str, values: dict[str, Scalar]) -> bool:
+    """Conservative filtering; never replace counters with synthetic zeroes."""
+    system = values.get("measuring_system")
+    mode = values.get("application_mode")
+    if system in ("1p", "2p"):
+        if key == "phase_sequence":
+            return False
+        if key.endswith("_l3") or key in ("voltage_l2_l3", "voltage_l3_l1"):
+            return False
+        if system == "1p" and (key.endswith("_l2") or key in
+                                ("voltage_l1_l2", "voltage_ll_avg")):
+            return False
+    if mode in ("a", "b", "c", "d", "g") and key == "energy_export":
+        # These applications do not document a separate active export total.
+        return False
+    if mode in ("a", "b", "c", "d", "g") and key in ("power_import", "power_export"):
+        return False  # easy-connection mode is not reliable for directional accounting
+    if mode is not None and mode not in PARTIAL_APPLICATIONS and key in (
+            "energy_partial", "reactive_energy_partial"):
+        return False
+    return True
+
+
 def decode_firmware(word: int) -> str:
     return f"{(word >> 12) & 15}.{(word >> 8) & 15}.{word & 255}"
 
 
 class MeterClient:
-    """One bounded, serialized TCP connection, with read-only requests."""
+    """One bounded, serialized TCP connection; writes are opt-in and allowlisted."""
 
     def __init__(self, host: str, port: int = 502, unit: int = 1, *,
-                 timeout: float = 3.0, expected_serial: str | None = None):
+                 timeout: float = 3.0, expected_serial: str | None = None,
+                 allow_controls: bool = False):
         self.host = host
         self.port = port
         self.unit = unit
         self.timeout = timeout
         self.expected_serial = expected_serial
+        self.allow_controls = allow_controls
         self._reader: asyncio.StreamReader | None = None
         self._writer: asyncio.StreamWriter | None = None
         self._transaction = 0
@@ -183,6 +231,7 @@ class MeterClient:
         self._unsupported_blocks: set[tuple[int,int]] = set()
         self._extra: dict[str, Scalar] = {}
         self._extra_at: float | None = None
+        self._unsupported_status: set[int] = set()
 
     def _disconnect(self):
         writer = self._writer
@@ -204,17 +253,15 @@ class MeterClient:
                 except (OSError, TimeoutError):
                     pass
 
-    async def _read(self, address: int, count: int) -> tuple[int, ...]:
-        """Read input registers, validating all MBAP and PDU fields."""
-        if not 1 <= count <= 125 or not 0 <= address <= 65536-count:
-            raise ValueError("Invalid register range")
+    async def _exchange(self, function: int, address: int, parameter: int) -> bytes:
+        """Exchange a single Modbus TCP request, validating MBAP and function."""
         reader, writer = self._reader, self._writer
         if reader is None or writer is None:
             raise MeterError("Not connected")
         self._transaction = (self._transaction + 1) & 0xFFFF
         transaction = self._transaction
-        # MBAP: transaction, protocol=0, length=6, unit ID. FC04 only.
-        request = struct.pack(">HHHBBHH", transaction, 0, 6, self.unit, 4, address, count)
+        request = struct.pack(">HHHBBHH", transaction, 0, 6, self.unit,
+                              function, address, parameter)
         try:
             async with asyncio.timeout(self.timeout):
                 writer.write(request)
@@ -225,19 +272,118 @@ class MeterClient:
                         or not 2 <= length <= 254):
                     raise MeterError("Invalid Modbus TCP header")
                 pdu = await reader.readexactly(length-1)
-                if len(pdu) == 2 and pdu[0] == 0x84:
+                if len(pdu) == 2 and pdu[0] == (function | 0x80):
                     raise ModbusException(pdu[1])
-                if len(pdu) != 2+2*count or pdu[0] != 4 or pdu[1] != 2*count:
-                    raise MeterError("Invalid Modbus register response")
-                return struct.unpack(f">{count}H", pdu[2:])
+                if pdu[0] != function:
+                    raise MeterError("Invalid Modbus function response")
+                return pdu
         except ModbusException:
             raise
         except (OSError, TimeoutError, asyncio.IncompleteReadError, MeterError) as err:
             self._disconnect()
-            raise MeterError(f"Modbus read failed: {err}") from err
+            raise MeterError(f"Modbus request failed: {err}") from err
         except asyncio.CancelledError:
-            self._disconnect()  # never reuse an in-flight transaction
+            self._disconnect()
             raise
+
+    async def _read(self, address: int, count: int) -> tuple[int, ...]:
+        """FC04 read input registers."""
+        if not 1 <= count <= 125 or not 0 <= address <= 65536-count:
+            raise ValueError("Invalid register range")
+        pdu = await self._exchange(4, address, count)
+        if len(pdu) != 2+2*count or pdu[1] != 2*count:
+            self._disconnect()
+            raise MeterError("Invalid Modbus register response")
+        return struct.unpack(f">{count}H", pdu[2:])
+
+    async def _write_single(self, address: int, value: int) -> None:
+        """FC06: deliberately allow ONLY tariff selection and partial reset."""
+        if not self.allow_controls or not self.expected_serial:
+            raise ControlError("Controls disabled")
+        allowed = ((address == TARIFF_REGISTER and 0x5A00 <= value <= 0x5A04)
+                   or (address == PARTIAL_RESET_REGISTER and value == 1))
+        if not allowed:
+            raise ControlError("Register/value not approved for writing")
+        if self.identity is None or self.identity.serial != self.expected_serial:
+            raise ControlError("Meter identity not verified")
+        # Never retry writes: a lost response may mean the write was executed.
+        try:
+            pdu = await self._exchange(6, address, value)
+            if pdu != struct.pack(">BHH", 6, address, value):
+                self._disconnect()
+                raise MeterError("Write echo did not match request")
+        except MeterError as err:
+            self._disconnect()
+            raise ControlError("Write not confirmed; check meter before retrying") from err
+
+    async def _read_status(self, address: int, options: tuple[str, ...]) -> str | None:
+        """Optional status: illegal address/value means unsupported, not zero."""
+        if address in self._unsupported_status:
+            return None
+        try:
+            value, = await self._read(address, 1)
+        except ModbusException as err:
+            if err.code not in (2, 3):
+                raise
+            self._unsupported_status.add(address)
+            return None
+        return options[value] if value < len(options) else None
+
+    async def _read_dmd_interval(self) -> int | None:
+        """Configured interval in minutes (UINT32, low word first, 1–30)."""
+        if DMD_INTERVAL_REGISTER in self._unsupported_status:
+            return None
+        try:
+            low, high = await self._read(DMD_INTERVAL_REGISTER, 2)
+        except ModbusException as err:
+            if err.code not in (2, 3):
+                raise
+            self._unsupported_status.add(DMD_INTERVAL_REGISTER)
+            return None
+        minutes = low | (high << 16)
+        return minutes if 1 <= minutes <= 30 else None
+
+    async def set_tariff(self, tariff: int) -> None:
+        """Explicit tariff 0–4; changing tariff resets DMD counters per the manual."""
+        if type(tariff) is not int or not 0 <= tariff <= 4:
+            raise ControlError("Invalid tariff")
+        if not self.allow_controls or not self.expected_serial:
+            raise ControlError("Controls disabled")
+        async with self._lock:
+            try:
+                await self._connect_and_identify()
+                mode = await self._read_status(APPLICATION_REGISTER, APPLICATIONS)
+                current = await self._read_status(TARIFF_REGISTER, TARIFFS)
+                if mode not in TARIFF_APPLICATIONS or current is None:
+                    raise ControlError("Tariff unavailable in current application")
+                if current == TARIFFS[tariff]:
+                    return  # do not reset demand for an unchanged tariff
+                await self._write_single(TARIFF_REGISTER, 0x5A00 | tariff)
+                actual = await self._read_status(TARIFF_REGISTER, TARIFFS)
+                if actual != TARIFFS[tariff]:
+                    raise ControlError("Meter did not confirm requested tariff")
+                self._extra_at = None
+            except BaseException:
+                self._disconnect()
+                raise
+
+    async def reset_partial(self) -> None:
+        """Reset partial active and reactive counters only (no total reset)."""
+        if not self.allow_controls or not self.expected_serial:
+            raise ControlError("Controls disabled")
+        async with self._lock:
+            try:
+                await self._connect_and_identify()
+                mode = await self._read_status(APPLICATION_REGISTER, APPLICATIONS)
+                if mode not in PARTIAL_APPLICATIONS:
+                    raise ControlError("Partial counters unavailable in current application")
+                await self._write_single(PARTIAL_RESET_REGISTER, 1)
+                # The command register always reads zero, so the FC06 echo is the
+                # acknowledgement. Counters can increase again immediately.
+                self._extra_at = None
+            except BaseException:
+                self._disconnect()
+                raise
 
     async def _connect_and_identify(self) -> Identity:
         if (self._writer is not None and not self._writer.is_closing()
@@ -246,6 +392,7 @@ class MeterClient:
             return self.identity
         self._disconnect()
         self._unsupported_blocks.clear()
+        self._unsupported_status.clear()
         try:
             async with asyncio.timeout(self.timeout):
                 self._reader, self._writer = await asyncio.open_connection(self.host, self.port)
@@ -300,10 +447,17 @@ class MeterClient:
                                 raise
                             self._unsupported_blocks.add(block)
                             _LOGGER.debug("Optional EM24 block %s unavailable", block)
+                    for key, address, options in STATUS_REGISTERS:
+                        extra[key] = await self._read_status(address, options)
+                    extra["dmd_interval"] = await self._read_dmd_interval()
                     self._extra = extra
                     self._extra_at = now
                 values.update(self._extra)
+                values["active_tariff"] = await self._read_status(TARIFF_REGISTER, TARIFFS)
                 derive_power(values)
+                for key in (*[spec.key for spec in REGISTERS], *[spec.key for spec in DERIVED]):
+                    if not relevant_measurement(key, values):
+                        values[key] = None
                 return identity, values
             except BaseException:
                 self._disconnect()

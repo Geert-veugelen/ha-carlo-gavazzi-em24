@@ -1,4 +1,4 @@
-"""Carlo Gavazzi EM24-E1 read-only integration."""
+"""Carlo Gavazzi EM24-E1 integration."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -10,11 +10,11 @@ from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DOMAIN, CONF_INTERVAL, CONF_UNIT
+from .const import DOMAIN, CONF_INTERVAL, CONF_UNIT, CONF_ENABLE_CONTROLS
 from .protocol import MeterClient, MeterError, Identity, Scalar
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS = [Platform.SENSOR]
+PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.SELECT, Platform.BUTTON]
 
 
 @dataclass
@@ -27,7 +27,8 @@ class Runtime:
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     data = entry.data
     client = MeterClient(data[CONF_HOST], data[CONF_PORT], data[CONF_UNIT],
-                         expected_serial=entry.unique_id)
+                         expected_serial=entry.unique_id,
+                         allow_controls=data.get(CONF_ENABLE_CONTROLS, False))
 
     async def update() -> dict[str, Scalar]:
         try:
